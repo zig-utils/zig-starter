@@ -73,7 +73,6 @@ jobs:
         # Registry versions are immutable; a retry verifies the existing payload instead of failing.
         run: pantry publish --verify-existing --ignore-scripts
         env:
-          PANTRY_REGISTRY_TOKEN: ${{ secrets.PANTRY_TOKEN }}
           PANTRY_TOKEN: ${{ secrets.PANTRY_TOKEN }}
 
       - name: Publish to npm
