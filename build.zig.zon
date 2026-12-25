@@ -16,8 +16,8 @@
     .dependencies = .{
         .bench = .{
             .lazy = true,
-            .url = "https://registry.pantry.dev/zig/packages/zig-bench/0.2.1/tarball",
-            .hash = "zig_bench-0.2.1-FoCM--g7AwBKI7pKOE_UBYMOONDqfGQr-pR8nTpwf7vw",
+            .url = "https://registry.pantry.dev/zig/packages/zig-bench/0.2.2/tarball",
+            .hash = "zig_bench-0.2.2-FoCM-1bIAwB0KZkJao6Y2lkFFK82_jQbtZ7uGRSYewHC",
         },
     },
 
