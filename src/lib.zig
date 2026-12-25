@@ -1,8 +1,9 @@
 //! The library's Zig API. Replace this with your own; keep it free of global state so it can be
 //! wrapped by the C ABI in capi.zig and used from several threads.
 const std = @import("std");
+const build_options = @import("build_options");
 
-pub const version = std.SemanticVersion{ .major = 0, .minor = 2, .patch = 0 };
+pub const version = std.SemanticVersion.parse(build_options.version) catch unreachable;
 
 pub const Error = error{ EmptyInput, InputTooLarge };
 

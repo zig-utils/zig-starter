@@ -1,9 +1,13 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'bun:test'
 import { checksum, StarterError, version } from './index'
 
+const pkgVersion = (JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as { version: string }).version
+const [major = 0, minor = 0, patch = 0] = pkgVersion.split('.').map(Number)
+
 describe('zig-starter binding', () => {
   it('reports the library version', () => {
-    expect(version()).toBe(200)
+    expect(version()).toBe(major * 10_000 + minor * 100 + patch)
   })
 
   it('computes the checksum without copying', () => {

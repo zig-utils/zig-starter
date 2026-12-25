@@ -16,35 +16,48 @@ jobs:
         with:
           fetch-depth: 0
 
-      # Installs pantry plus the pinned Zig and Bun from deps.yaml (pantry mirrors Zig dev builds).
+      # Installs pantry plus the pinned Zig and Bun from deps.yaml.
       - name: Setup Pantry
-        uses: pantry-pm/pantry/packages/action@fe21b9517e2da3f63c53069845f0b31965bc92d8
+        uses: pantry-pm/pantry/packages/action@bb70619f679b5458ea847b13adb2652ed045cb56
         with:
-          version: 0.11.212
+          version: 0.11.236
 
-      - name: Validate the tag against package.json
-        run: test "v$(bun -e "console.log((await Bun.file('package.json').json()).version)")" = "${GITHUB_REF_NAME}"
+      - name: Validate the tag against build.zig.zon and package.json
+        run: |
+          set -euo pipefail
+          PKG_VER="$(bun -e "console.log((await Bun.file('package.json').json()).version)")"
+          ZON_VER="$(sed -nE 's/^[[:space:]]*\.version[[:space:]]*=[[:space:]]*"([^"]+)".*/\1/p' build.zig.zon | head -n 1)"
+          test "v${PKG_VER}" = "${GITHUB_REF_NAME}"
+          test "v${ZON_VER}" = "${GITHUB_REF_NAME}"
 
-      - name: Build prebuilt libraries for every platform
+      - name: Build CLI binaries and prebuilt FFI libraries for every platform
         run: |
           set -euo pipefail
           mkdir -p dist
           build() {
-            local target="$1" slug="$2" dir="$3" file="$4"
+            local target="$1" slug="$2" lib_dir="$3" lib_file="$4" bin_file="$5"
             rm -rf zig-out
+            zig build -Doptimize=fast -Dtarget="$target"
             zig build lib -Doptimize=fast -Dtarget="$target"
             mkdir -p "prebuilt/$slug"
-            cp "zig-out/$dir/$file" "prebuilt/$slug/"
-            tar -czf "dist/zig-starter-lib-$slug.tar.gz" -C "zig-out/$dir" "$file"
+            cp "zig-out/$lib_dir/$lib_file" "prebuilt/$slug/"
+            cp "zig-out/bin/$bin_file" "prebuilt/$slug/"
+            if [[ "$slug" == windows-* ]]; then
+              (cd zig-out/bin && zip -q "../../dist/zig-starter-$slug.zip" "$bin_file")
+            else
+              tar -czf "dist/zig-starter-$slug.tar.gz" -C "zig-out/bin" "$bin_file"
+            fi
+            tar -czf "dist/zig-starter-lib-$slug.tar.gz" -C "zig-out/$lib_dir" "$lib_file"
           }
           # Bun loads FFI libraries into a glibc process, so Linux targets glibc 2.17.
-          build x86_64-linux-gnu.2.17  linux-x64    lib libzig-starter.so
-          build aarch64-linux-gnu.2.17 linux-arm64  lib libzig-starter.so
-          build x86_64-macos           darwin-x64   lib libzig-starter.dylib
-          build aarch64-macos          darwin-arm64 lib libzig-starter.dylib
-          build x86_64-windows         windows-x64  bin zig-starter.dll
-          build x86_64-freebsd         freebsd-x64  lib libzig-starter.so
-          ls -R prebuilt
+          build x86_64-linux-gnu.2.17  linux-x64     lib libzig-starter.so    zig-starter
+          build aarch64-linux-gnu.2.17 linux-arm64   lib libzig-starter.so    zig-starter
+          build x86_64-macos           darwin-x64    lib libzig-starter.dylib zig-starter
+          build aarch64-macos          darwin-arm64  lib libzig-starter.dylib zig-starter
+          build x86_64-windows         windows-x64   bin zig-starter.dll      zig-starter.exe
+          build aarch64-windows        windows-arm64 bin zig-starter.dll      zig-starter.exe
+          build x86_64-freebsd         freebsd-x64   lib libzig-starter.so    zig-starter
+          ls -R prebuilt dist
 
       - name: The binding loads the packaged Linux library
         run: |
@@ -52,25 +65,45 @@ jobs:
           bun test ts
 
       - name: Create the GitHub release
-        uses: pantry-pm/pantry/packages/action@fe21b9517e2da3f63c53069845f0b31965bc92d8
+        uses: pantry-pm/pantry/packages/action@bb70619f679b5458ea847b13adb2652ed045cb56
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          version: 0.11.212
+          version: 0.11.236
           install: false
           release: true
           release-tag: ${{ github.ref_name }}
-          release-changelog: auto
+          release-changelog: CHANGELOG.md
+          release-attach-changelog: both
           release-checksums: sha256
           release-token: ${{ secrets.GITHUB_TOKEN }}
           release-files: |
+            dist/zig-starter-linux-x64.tar.gz
+            dist/zig-starter-linux-arm64.tar.gz
+            dist/zig-starter-darwin-x64.tar.gz
+            dist/zig-starter-darwin-arm64.tar.gz
+            dist/zig-starter-windows-x64.zip
+            dist/zig-starter-windows-arm64.zip
+            dist/zig-starter-freebsd-x64.tar.gz
             dist/zig-starter-lib-linux-x64.tar.gz
             dist/zig-starter-lib-linux-arm64.tar.gz
             dist/zig-starter-lib-darwin-x64.tar.gz
             dist/zig-starter-lib-darwin-arm64.tar.gz
             dist/zig-starter-lib-windows-x64.tar.gz
+            dist/zig-starter-lib-windows-arm64.tar.gz
             dist/zig-starter-lib-freebsd-x64.tar.gz
 
+      - name: Publish the Zig package to the pantry registry
+        uses: pantry-pm/pantry/packages/action@bb70619f679b5458ea847b13adb2652ed045cb56
+        with:
+          version: 0.11.236
+          install: false
+          publish: zig
+        env:
+          PANTRY_TOKEN: ${{ secrets.PANTRY_TOKEN }}
+
       - name: Publish to the pantry registry
-        # Registry versions are immutable; a retry verifies the existing payload instead of failing.
+        # Registry versions are immutable; a retry passes only if it built the very same payload.
         run: pantry publish --verify-existing --ignore-scripts
         env:
           PANTRY_TOKEN: ${{ secrets.PANTRY_TOKEN }}
@@ -78,9 +111,7 @@ jobs:
       - name: Publish to npm
         # Opt in per repository: set the NPM_PUBLISH repository variable to `true` once the npm
         # package has trusted publishing configured (or an NPM_TOKEN secret for its first publish).
-        # The template itself is not published to npm.
         if: ${{ vars.NPM_PUBLISH == 'true' }}
-        # Trusted (OIDC) publishing first; NPM_TOKEN covers packages without that trust yet.
         run: pantry publish --npm --access public --ignore-scripts
         env:
           NPM_TOKEN: ${{ secrets.NPM_TOKEN }}

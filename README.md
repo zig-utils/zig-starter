@@ -15,7 +15,7 @@ A template for Zig libraries that need to be usable from every other language. A
 
 ## Requirements
 
-- Zig `0.17.0-dev.1857+3c46da14d`. `pantry install` provides it from `deps.yaml`; pantry mirrors Zig dev builds, so the pin keeps working after ziglang.org rotates them out.
+- Zig `0.17.1`. `pantry install` provides it from `deps.yaml`.
 - Bun 1.3.14 or newer, for the binding and its tests.
 
 ## Commands

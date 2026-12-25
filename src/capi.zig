@@ -59,5 +59,7 @@ test "checksum through the C ABI" {
 }
 
 test "version is encoded as major*10000 + minor*100 + patch" {
-    try std.testing.expectEqual(@as(u32, 200), starter_version_v1());
+    const v = starter.version;
+    const expected: u32 = @intCast(v.major * 10_000 + v.minor * 100 + v.patch);
+    try std.testing.expectEqual(expected, starter_version_v1());
 }

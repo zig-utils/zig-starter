@@ -13,7 +13,7 @@ pantry install            # the pinned Zig and Bun from deps.yaml
 
 | Where | Change |
 |---|---|
-| `build.zig` | `name` (`zig-starter`) becomes the library and executable name; the module name `starter` is what Zig importers write |
+| `build.zig` | `lib_name` and `bin_name` (can differ, e.g. lib `zig-ocr` and bin `ocr`); the module name `starter` is what Zig importers write |
 | `build.zig.zon` | `.name`, `.version`, and run `zig build` once: it prints the new `.fingerprint` to paste in |
 | `include/zig_starter.h` | file name, include guard and the `starter_` symbol prefix |
 | `src/capi.zig` | the `starter_*_v1` export names |
@@ -62,10 +62,10 @@ Keep JavaScript callbacks out of hot paths. `bun test ts` runs against `zig buil
 
 1. Bump with `bun run release` (or `release:minor`, `release:major`). This tags `vX.Y.Z`.
 2. The release workflow then:
-   - builds the shared library for linux x64 and arm64 (glibc 2.17), darwin x64 and arm64, windows x64 and freebsd x64
+   - builds both CLI binaries and shared libraries for seven platforms (linux x64/arm64 glibc 2.17, darwin x64/arm64, windows x64/arm64, freebsd x64)
    - copies each into `prebuilt/<slug>/`
    - checks that the binding loads the Linux build
-   - creates the GitHub release with checksums
-   - publishes to the pantry registry and to npm
+   - creates the GitHub release with `CHANGELOG.md` notes, attached `CHANGELOG-<tag>.md` and `CHANGELOG.md`, and SHA-256 `checksums.txt`
+   - publishes both the Zig package (`/zig/packages`) and the JS/FFI package to the pantry registry (and optionally npm)
 
 npm publishing is opt-in: set the `NPM_PUBLISH` repository variable to `true` after configuring trusted publishing (OIDC) for the package on npm, or add an `NPM_TOKEN` secret for its first publish. An E404 on publish means authentication, not a missing package.
