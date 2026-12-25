@@ -7,6 +7,10 @@ on:
     branches: [main]
   workflow_dispatch:
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 env:
   # The one pinned toolchain. build.zig.zon, deps.yaml, CI and the README name the same build.
   ZIG_VERSION: '0.17.1'
